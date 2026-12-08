@@ -13,7 +13,7 @@ Released under the MIT License (`LICENSE`).
 
 ## News
 
-* 20261102 v5.25.1 release notes. See the [GitHub Release](https://github.com/EQDYNA/EQdyna/releases/tag/v5.25.1) for the full notes, and `docs/pastReleaseNotes.md` for earlier releases.
+* 20261207 v5.25.2 release notes. See the [GitHub Release](https://github.com/EQDYNA/EQdyna/releases/tag/v5.25.2) for the full notes, and `docs/pastReleaseNotes.md` for earlier releases.
 
 ## Requirements
 

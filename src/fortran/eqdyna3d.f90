@@ -88,7 +88,7 @@ program EQdyna
 
     if (me == masterProcsId) then 
         write(*,*) '====================================================================='
-        write(*,*) '==================   Welcome to EQdyna 5.25.1 ======================='
+        write(*,*) '==================   Welcome to EQdyna 5.25.2 ======================='
         write(*,*) '==================   (src ', srcStampTag(18:29), ')   =========================='
         write(*,*) '===== Copyright (C) 2006 Benchun Duan           ====' 
         write(*,*) '====    & Dunyu Liu under MIT License.      ===='

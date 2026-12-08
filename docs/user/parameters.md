@@ -463,8 +463,9 @@ A multi-fault earthquake cycle (`mode = 2` with `ntotft > 1`) also needs
 restart file it exchanges with EQdyna by `dx`, and EQdyna spaces them by `dz`,
 so `case.setup` refuses any other `dz` and names both values. This applies
 only to multi-fault cycles: single-fault restarts and `mode = 1` runs are not
-checked. The Python backends do not read a restart file (`mode = 2` is
-outside their scope), so the check is on the Fortran path only.
+checked. The serial python-jax backend reads a `mode = 2` restart file and
+raises error code 19 on the same `dz != dx` condition; the jax-MPI driver
+does not support `mode = 2` and refuses it.
 
 Every per-fault output file (rupture time, on-fault stations, the NetCDF
 restart) is tagged `ft<N>_` for fault `N >= 2` and untagged for fault 1 --
