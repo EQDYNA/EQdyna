@@ -42,6 +42,7 @@ Index — read this list first; jump to a rule only when it's load-bearing.
 15g. A CI trigger exemption (`paths-ignore`) is a claim that no test reads that path as data, and it must be true.
 16. Test what you commit, not what is in your working tree.
 17. Reviving or adding a TPV benchmark.
+17a. Every absorbing model edge is at least 20 km from the nearest fault edge; model setup aborts below it, and a standing test covers every registered case.
 18. A refactor that couples two previously-independent artifacts must say so.
 19. A shared mutable `*_last.*` artifact is not evidence until pinned to a commit.
 20. Heavy runs are launched detached and polled by artifact, never by process.
@@ -66,10 +67,10 @@ Index — read this list first; jump to a rule only when it's load-bearing.
 
 Count, stated so a heading-shape grep does not undercount it again (that
 undercount happened twice in one night, 2026-09-21/22): 28 numbered rules
-(1-28) plus thirty-three lettered sub-rules (1a, 2a, 3a, 3b, 3c, 4a, 4b, 4c,
-4d, 4e, 5a, 5b, 6a, 10a, 10b, 14a, 15a, 15b, 15c, 15d, 15e, 15f, 15g, 20a, 20b,
-20c, 21a, 21b, 21c, 21d, 21e, 24a, 25a) — 61 `## ` headings total. Verify:
-`grep -c '^## ' PROJECT_RULES.md` reads 61; `grep -c '^## [0-9]*\. ' PROJECT_RULES.md`
+(1-28) plus thirty-four lettered sub-rules (1a, 2a, 3a, 3b, 3c, 4a, 4b, 4c,
+4d, 4e, 5a, 5b, 6a, 10a, 10b, 14a, 15a, 15b, 15c, 15d, 15e, 15f, 15g, 17a, 20a, 20b,
+20c, 21a, 21b, 21c, 21d, 21e, 24a, 25a) — 62 `## ` headings total. Verify:
+`grep -c '^## ' PROJECT_RULES.md` reads 62; `grep -c '^## [0-9]*\. ' PROJECT_RULES.md`
 (numbered rules only, no letter suffix) reads 28.
 A count that greps only `^## [0-9]` and calls it "the rules" will silently
 drop every lettered sub-rule — read this index's own list, don't re-derive
@@ -1932,6 +1933,87 @@ requirement this step imposes on new landings.
 **How to apply**: `python3 testsys/e2e/run_e2e.py --cases test.tpvNN` for the
 new case alone while iterating, then `python3 testsys/run.py all` before
 committing the reference.
+
+---
+
+## 17a. Every absorbing model edge is at least 20 km from the nearest fault edge; model setup aborts below it, and a standing test covers every registered case
+
+The model's outer edges, measured on every axis and side, are at least 20 km
+from the nearest fault edge: along strike (x low and high, from the extreme
+`fxmin`/`fxmax` over every fault), fault-normal (y low and high, from the
+horizontal projection of every fault, so a dipping fault counts its whole
+`y` extent), and below the deepest fault bottom (z low). The free surface
+(`zmax`) is not an edge for this rule. Distances are taken to `par.xmin`,
+`par.xmax`, `par.ymin`, `par.ymax`, `par.zmin`: in `src/fortran/meshgen.f90`
+(`getGlobalOneDimCoorArr`, around lines 755-775 and 856-873) the stretched
+cells run from the fault edge until they reach that coordinate and `nPML`
+(`src/fortran/globalvar.f90:206`, 6 nodes) further nodes are appended beyond
+it, so `par.*min/max` is the inner interface of the absorbing layer and the
+outer boundary is `nPML` stretched cells beyond it. The 20 km is to the
+`par.*` coordinate; the layer's own thickness is not credited.
+
+Two mechanisms enforce it, and the rule requires both:
+
+1. **Precheck on every model.** `scripts/case.setup` computes the ten
+   fault-edge-to-model-edge distances from the case's own parameters before
+   any file is written, meshed or run, for every model including user cases,
+   and **aborts (non-zero exit, nothing generated) if any is below 20 km**. It
+   also **prints an alert** that names the offending edge (e.g. `x low (along
+   strike)`), its measured distance to the nearest fault edge in km, the 20 km
+   floor, and the value to change (the `par.` coordinate that would reach
+   20 km). All ten distances are printed when it passes, so a pass is visible.
+   There is no override flag and no per-case exception mechanism (owner
+   ruling, below); whether a case ever needs one is an open owner question,
+   not something a case declares for itself.
+2. **Standing regression test.** One test over every case in
+   `testNameList.nameList`, using the SAME helper the precheck uses (one
+   function in `scripts/lib.py`, so the two cannot disagree), prints the
+   per-case table and fails below 20 km. It asserts the alert text names the
+   offending edge and its distance, and it proves both outcomes on synthetic
+   parameters: a model at 19.9 km on one side fails with that edge named, the
+   same model at 20.0 km passes (compare with a tolerance, not float equality).
+
+**Rationale**: a model edge too close to the fault returns reflected waves to
+the fault, which then shows as stress oscillation that FaultMod does not have.
+A comparison at the gate term cannot see it, because the reflection has not
+returned yet, so the defect is invisible until a long run is read by eye.
+
+**Incident (2026-12-14)**: `test.tpv36`, Fortran, 200 m, 22 s, 16 ranks, edges
+at 5 km (along strike), 10 km (fault-normal, each side) and 7.75 km (below the
+fault bottom). Detrended RMS of on-fault stress in the 17-22 s window
+(h-shear / v-shear / normal, MPa), at three fault stations: up to 0.25 / 0.21 /
+0.28, against about 0 for FaultMod. The same case with edges at 20 / 25 /
+22.75 km: at most 0.04 / 0.06 / 0.09. Identical to 13 s. At 50 m the
+oscillation in the small model was 2-4x larger (0.3-0.65 MPa). The wedge fix
+(PR #281) was ruled out (pre-fix and post-fix agree within 0.01 MPa). **These
+numbers are the dispatching session's, UNAUDITED, and the run directories were
+lost in a host reboot; they are a hypothesis (rule 4) until board row 172
+reproduces them.** Only two model sizes were run, so the minimum sufficient
+distance is NOT known; `nPML = 6` nodes thins the absorbing layer in km as dx
+shrinks, an untested alternative cause.
+
+**Owner rulings (typed in the main session, 2026-12-14)**: "make this a rule
+please"; "make this a standing test, precheck of every model"; "if the edges
+are less than 20km from either closest fault dim, abort"; "abort and alert".
+
+**What the 20 km rests on**: the owner's ruling, not a measurement. Measured
+(unaudited, above): 5 / 10 / 7.75 km insufficient and 20 / 25 / 22.75 km
+sufficient for a 22 s TPV36 run at 200 m. The fault-normal (25 km) and
+below-fault (22.75 km) sufficient distances exceed 20 km, so 20 km on those two
+axes is an extrapolation inside the unmeasured interval. The floor is flat: it
+does not scale with run length or wave speed, so a 5 s gate case is held to the
+same 20 km as a 22 s validation run. That is the owner's choice, with a cost
+(board row 171a), and bisecting to the true minimum is not done.
+
+**How to apply**: size a new case's `par.xmin`/`xmax`/`ymin`/`ymax`/`zmin` from
+the fault box plus 20 km before running it; read the ten distances `case.setup`
+prints. A case that aborts is enlarged, not worked around.
+
+**Tier: NORM TODAY; MECHANICAL when board row 171 lands its switch-on step.**
+Nothing checks this yet: the precheck and the test are not built (routed to
+`iris-vermeulen`, row 171), and 19 of the 23 registered cases are below 20 km
+today (row 171a lists them), so turning the test on before they are enlarged
+would redden master. Row 171 sequences the switch-on last.
 
 ---
 
