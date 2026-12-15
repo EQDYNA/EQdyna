@@ -23,7 +23,7 @@ except ModuleNotFoundError as e:
 from lib import (ensureFaultRoughGeometryForCase, resolveNormalStressSign, resolveViscoplasticParams,
                  resolveNormalStressInputs,
                  faultTag, resolveFaultGeom, resolveOnFaultStationsPerFault, resolveOnFaultVarsPerFault,
-                 requireMultiFaultRestartDzEqualsDx)
+                 requireMultiFaultRestartDzEqualsDx, checkModelEdgeClearance)
 from machines import machine, write_slurm_header
 import netCDF4 as nc
 import numpy as np
@@ -450,6 +450,9 @@ def _main_func(description):
     # Refuse before writing anything: a multi-fault cycle with dz != dx
     # would hand EQquasi/EQdyna a misaligned restart file.
     requireMultiFaultRestartDzEqualsDx(par)
+    # Rule 17a precheck: print the model-edge clearances; aborts below 20 km
+    # only when lib.ENFORCE_MODEL_EDGE_CLEARANCE is True (report-only today).
+    checkModelEdgeClearance(par)
     create_model_input_file()
     create_LS6batch_script()
     create_run_sh()

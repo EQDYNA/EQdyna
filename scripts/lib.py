@@ -136,6 +136,108 @@ def resolveFaultGeom(par):
     return geom
 
 
+# ---------------------------------------------------------------------------
+# Rule 17a / board row 171: every absorbing model edge is at least 20 km from
+# the nearest fault edge. ONE helper, used by scripts/case.setup's precheck and
+# by testsys/regression/test_model_edge_clearance.py, so the two cannot disagree.
+MODEL_EDGE_CLEARANCE_FLOOR_M = 20.0e3
+# Float tolerance on the floor comparison (metres): test.tpv104 and
+# test.tpv1053d sit at exactly 20 km and must pass despite round-off.
+MODEL_EDGE_CLEARANCE_TOL_M = 1.0e-3
+# REPORT-ONLY until board row 171 step (c): False = print the distances and any
+# ALERT, never abort; True = a distance below the floor aborts case.setup
+# (non-zero exit, nothing generated). 19 of 23 registered cases are below the
+# floor today, so switching this on is its own reviewed one-line change.
+ENFORCE_MODEL_EDGE_CLEARANCE = False
+
+
+def modelEdgeClearance(par):
+    """Rule 17a: the five fault-edge-to-model-edge distances, in metres, as a
+    list of dicts (edge, par_name, distance_m, required_m): x low and x high
+    (along strike), y low and y high (fault-normal), z low (below the deepest
+    fault bottom). The free surface (zmax) is not an edge for this rule.
+
+    Every fault comes from resolveFaultGeom. A dipping fault (par.dip not 90)
+    counts its horizontal projection, i.e. its whole y extent: the box's own
+    (fymin, fymax) widened by (fzmax - fzmin)/tan|dip| toward the side the dip
+    tilts to (positive dip tilts to y+, negative to y-). Distances are to
+    par.xmin/xmax/ymin/ymax/zmin. required_m is the par. value that would give
+    exactly the floor. A missing attribute raises (no fallback)."""
+    dip = float(par.dip)
+    ylo, yhi, xlo, xhi, zlo = [], [], [], [], []
+    for (fxmin, fxmax, fymin, fymax, fzmin, fzmax) in resolveFaultGeom(par):
+        if abs(abs(dip) - 90.0) > 1.0e-9:
+            proj = (fzmax - fzmin) / tan(abs(dip) / 180. * pi)
+            if dip > 0:
+                fymax = max(fymax, fymin + proj)
+            else:
+                fymin = min(fymin, fymax - proj)
+        xlo.append(fxmin); xhi.append(fxmax)
+        ylo.append(fymin); yhi.append(fymax)
+        zlo.append(fzmin)
+    f = MODEL_EDGE_CLEARANCE_FLOOR_M
+    return [
+        dict(edge='x low (along strike)',   par_name='par.xmin',
+             distance_m=min(xlo) - par.xmin, required_m=min(xlo) - f),
+        dict(edge='x high (along strike)',  par_name='par.xmax',
+             distance_m=par.xmax - max(xhi), required_m=max(xhi) + f),
+        dict(edge='y low (fault-normal)',   par_name='par.ymin',
+             distance_m=min(ylo) - par.ymin, required_m=min(ylo) - f),
+        dict(edge='y high (fault-normal)',  par_name='par.ymax',
+             distance_m=par.ymax - max(yhi), required_m=max(yhi) + f),
+        dict(edge='z low (below fault bottom)', par_name='par.zmin',
+             distance_m=min(zlo) - par.zmin, required_m=min(zlo) - f),
+    ]
+
+
+def modelEdgeClearanceViolations(entries):
+    """The entries of modelEdgeClearance below the floor, by tolerance (never
+    float equality) and written so that NaN counts as a violation."""
+    floor = MODEL_EDGE_CLEARANCE_FLOOR_M
+    return [e for e in entries
+            if not (e['distance_m'] >= floor - MODEL_EDGE_CLEARANCE_TOL_M)]
+
+
+def formatModelEdgeClearance(entries):
+    """One line per edge: name, distance in km."""
+    return '\n'.join('  %-27s %8.3f km  (%s)' % (e['edge'], e['distance_m'] / 1e3,
+                                                  e['par_name']) for e in entries)
+
+
+def formatModelEdgeClearanceAlert(entry):
+    """The alert for one below-floor edge: the edge, its measured distance in
+    km, the 20 km floor and the par. value that would reach it."""
+    return ('ALERT (rule 17a): model edge %s is %.3f km from the nearest fault '
+            'edge, below the %.0f km floor; set %s = %r (m) to reach %.0f km.'
+            % (entry['edge'], entry['distance_m'] / 1e3,
+               MODEL_EDGE_CLEARANCE_FLOOR_M / 1e3, entry['par_name'],
+               entry['required_m'], MODEL_EDGE_CLEARANCE_FLOOR_M / 1e3))
+
+
+def checkModelEdgeClearance(par, enforce=None):
+    """case.setup's precheck: print all five distances, print an ALERT per
+    edge below the floor, and, when enforcing, exit non-zero. enforce=None
+    reads ENFORCE_MODEL_EDGE_CLEARANCE at call time. Call it before anything
+    is written. Returns the violating entries."""
+    if enforce is None:
+        enforce = ENFORCE_MODEL_EDGE_CLEARANCE
+    entries = modelEdgeClearance(par)
+    print('case.setup: model-edge clearance to the nearest fault edge '
+          '(rule 17a, floor %.0f km):' % (MODEL_EDGE_CLEARANCE_FLOOR_M / 1e3))
+    print(formatModelEdgeClearance(entries))
+    bad = modelEdgeClearanceViolations(entries)
+    for e in bad:
+        print(formatModelEdgeClearanceAlert(e))
+    if bad and enforce:
+        sys.exit('case.setup: ABORT, %d model edge(s) below the %.0f km floor '
+                 '(rule 17a); nothing was generated.'
+                 % (len(bad), MODEL_EDGE_CLEARANCE_FLOOR_M / 1e3))
+    if bad:
+        print('case.setup: REPORT-ONLY (ENFORCE_MODEL_EDGE_CLEARANCE is False): '
+              'continuing.')
+    return bad
+
+
 def requireMultiFaultRestartDzEqualsDx(par, where='case.setup'):
     """Refuse a multi-fault (ntotft > 1) EQquasi/EQdyna restart (mode = 2)
     whose dz differs from dx.
