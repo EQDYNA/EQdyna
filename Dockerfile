@@ -28,7 +28,14 @@ RUN apt-get update && \
 #
 # No --break-system-packages: ubuntu:22.04's stock pip3 (22.0.2) predates
 # that flag (pip 23.0.1+) and has no PEP 668 marker on its system Python.
-RUN pip3 install numpy netCDF4 matplotlib xarray
+#
+# mpi4py (board v5.25.2 row, owner 2026-12-14b): testsys/regression/
+# test_mesh_screening.py and the python --mpi path `from mpi4py import MPI`
+# with no fallback, so the image workflow's test run needs it real. On
+# ubuntu:22.04 / python 3.10 pip takes the prebuilt manylinux wheel (no
+# compiler or python3-dev needed) and it loads the mpich libmpi.so.12 above.
+# Unpinned like the rest of this line, as test.yml's `pip install ... mpi4py`.
+RUN pip3 install numpy netCDF4 matplotlib xarray mpi4py
 
 COPY . /opt/eqdyna
 WORKDIR /opt/eqdyna
