@@ -28,7 +28,20 @@ RUN apt-get update && \
 #
 # No --break-system-packages: ubuntu:22.04's stock pip3 (22.0.2) predates
 # that flag (pip 23.0.1+) and has no PEP 668 marker on its system Python.
-RUN pip3 install numpy netCDF4 matplotlib xarray
+#
+# mpi4py (board v5.25.2 row, owner 2026-12-14b): testsys/regression/
+# test_mesh_screening.py and the python --mpi path `from mpi4py import MPI`
+# with no fallback, so the image workflow's test run needs it real. BUILT
+# FROM SOURCE against the image's own mpich (--no-binary): PyPI's prebuilt
+# wheel links libmpi.so.12, which mpich's libmpich12 does not provide (it
+# ships libmpich.so.12), so the wheel imported fine to pip and failed at
+# `from mpi4py import MPI` in the image (publish run 49605506568). The
+# source build needs the Python headers (python3-dev) and mpicc (mpich).
+RUN apt-get update && apt-get install -y python3-dev && \
+    rm -rf /var/lib/apt/lists/* && \
+    pip3 install numpy netCDF4 matplotlib xarray && \
+    pip3 install --no-binary=mpi4py mpi4py && \
+    python3 -c "from mpi4py import MPI; print(MPI.Get_library_version())"
 
 COPY . /opt/eqdyna
 WORKDIR /opt/eqdyna
