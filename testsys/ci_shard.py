@@ -169,6 +169,7 @@ SHARDS = {
         "test_pml_element_type_grid_centre.py",  # added 2026-10-11 (TPV13 defect A): 2 create.newcase/case.setup at dx 1500 m + port mesh builders + incremental src/fortran make + one 4-rank 4-step eqdyna run (EQUIL dump), ~11 s; needs the MPI toolchain
         "test_fault_time_series_output.py",  # added 2026-10-12 (item 158): 2 forced-serial 6-step test.tpv8 eqdyna runs, ~10 s; needs the MPI toolchain
         "test_term_axis.py",
+        "test_model_edge_clearance.py",  # added 2026-12-14 (row 171 step a, rule 17a): 23 case-param subprocesses + 3 create.newcase/case.setup, ~12 s; report-only table
         "test_station_gate.py",  # added 2026-09-24 (wei-lin, owner gate design): tempdir copies of committed refs, 10 scenarios, ~1 s
         "test_nstress_sign_convention.py",  # added 2026-09-24 (wei-lin, row 22a): 11 case-param subprocesses + tempdir gate checks, ~1 s
         "test_threadprobe.py",  # added 2026-09-24 (wei-lin, item 47a): pure function, <1 s
