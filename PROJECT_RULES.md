@@ -1954,14 +1954,14 @@ outer boundary is `nPML` stretched cells beyond it. The 20 km is to the
 
 Two mechanisms enforce it, and the rule requires both:
 
-1. **Precheck on every model.** `scripts/case.setup` computes the ten
+1. **Precheck on every model.** `scripts/case.setup` computes the five
    fault-edge-to-model-edge distances from the case's own parameters before
    any file is written, meshed or run, for every model including user cases,
    and **aborts (non-zero exit, nothing generated) if any is below 20 km**. It
    also **prints an alert** that names the offending edge (e.g. `x low (along
    strike)`), its measured distance to the nearest fault edge in km, the 20 km
    floor, and the value to change (the `par.` coordinate that would reach
-   20 km). All ten distances are printed when it passes, so a pass is visible.
+   20 km). All five distances are printed when it passes, so a pass is visible.
    There is no override flag and no per-case exception mechanism (owner
    ruling, below); whether a case ever needs one is an open owner question,
    not something a case declares for itself.
@@ -2006,7 +2006,7 @@ same 20 km as a 22 s validation run. That is the owner's choice, with a cost
 (board row 171a), and bisecting to the true minimum is not done.
 
 **How to apply**: size a new case's `par.xmin`/`xmax`/`ymin`/`ymax`/`zmin` from
-the fault box plus 20 km before running it; read the ten distances `case.setup`
+the fault box plus 20 km before running it; read the five distances `case.setup`
 prints. A case that aborts is enlarged, not worked around.
 
 **Tier: NORM TODAY; MECHANICAL when board row 171 lands its switch-on step.**
