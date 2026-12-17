@@ -18,13 +18,19 @@ def buildParams(tpv, cohesionSlope):
     # will be modified by mod4dip below. 
     faultWidth = 28.e3 # for a shallow dipping fault, convenient to discuss properties in the strike-dip map.
 
-    par.xmin, par.xmax = -20.0e3, 20.0e3
-    par.ymin, par.ymax = -10.0e3, faultWidth*cos(abs(par.dip)/180.*pi)+10.0e3
-    par.zmin, par.zmax = -15.0e3, 0.0e3
-
     par.fxmin, par.fxmax = -15.0e3, 15.0e3
     par.fymin, par.fymax = 0.0, faultWidth*cos(abs(par.dip)/180.*pi)
     par.fzmin, par.fzmax = -faultWidth*sin(abs(par.dip)/180.*pi), 0.0e3
+
+    # Rule 17a: every absorbing model edge is at least 20 km from the nearest
+    # fault edge (along strike, fault-normal both sides, below the fault
+    # bottom; the free surface zmax is not an edge). Row 172: the old 5 / 10 /
+    # 7.75 km edges returned reflections to the fault (late-time on-fault
+    # stress oscillation that FaultMod does not have).
+    edge = 20.0e3
+    par.xmin, par.xmax = par.fxmin - edge, par.fxmax + edge
+    par.ymin, par.ymax = par.fymin - edge, par.fymax + edge
+    par.zmin, par.zmax = par.fzmin - edge, 0.0e3
 
     par.xsource = 0.0
     par.ysource = 18.e3*cos(abs(par.dip)/180.*pi)
